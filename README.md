@@ -1,14 +1,15 @@
-
 # Sistema Acadêmico
 
-API de gerenciamento acadêmico desenvolvida como parte do trabalho do professor Victor Henrique, utilizando Python, FastAPI, SQLAlchemy e SQLite.
+API de gerenciamento acadêmico desenvolvida como parte do trabalho do professor Victor Henrique, utilizando Python, FastAPI e SQLAlchemy. O projeto utiliza SQLite no ambiente local e PostgreSQL no ambiente de produção, hospedado no Neon, com a API publicada no Render.
 
 ## 1. Tecnologias utilizadas
 
 - Python 3.13
 - FastAPI
 - SQLAlchemy
-- SQLite
+- SQLite (ambiente local)
+- PostgreSQL (ambiente de produção)
+- psycopg (driver PostgreSQL)
 - Pydantic
 - PyJWT (autenticação JWT)
 - Argon2 (hash de senhas)
@@ -43,7 +44,7 @@ sistema_academico-victor-atualizado/
 └── README.md
 ```
 
-## 3. Instalação e execução
+## 3. Instalação e execução local
 
 ### Pré-requisitos
 
@@ -81,12 +82,12 @@ Copy-Item .env.example .env
 Gere uma chave secreta forte:
 
 ```powershell
-python -c "import secrets; print(secrets.token_urlsafe(32))"
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
 Copie o resultado para o campo `JWT_SECRET_KEY` do arquivo `.env`.
 
-Exemplo:
+Exemplo de configuração local:
 
 ```env
 DATABASE_URL=sqlite:///./sistema_academico.db
@@ -194,11 +195,20 @@ As permissões são verificadas nas rotas protegidas por meio do usuário autent
 
 ## 7. Banco de dados e persistência
 
-O projeto utiliza SQLite integrado ao SQLAlchemy.
+O projeto utiliza SQLAlchemy para gerenciar a persistência dos dados.
+
+São utilizados dois bancos de dados, conforme o ambiente:
+
+- **Desenvolvimento local:** SQLite, com arquivo `sistema_academico.db`.
+- **Produção:** PostgreSQL hospedado no Neon.
 
 A conexão e o gerenciamento das sessões são centralizados em:
 
 `app/database/connection.py`
+
+A aplicação utiliza a variável de ambiente `DATABASE_URL` para definir qual banco será utilizado. Na ausência dessa variável, utiliza SQLite como padrão.
+
+Em produção, o Render recebe a URL de conexão do PostgreSQL do Neon por meio de variável de ambiente. O driver `psycopg` permite a comunicação com o PostgreSQL.
 
 Os modelos representam as entidades do sistema e permitem persistir os dados no banco de dados.
 
@@ -209,11 +219,7 @@ O sistema realiza validações de relacionamentos, incluindo:
 - Impedimento de exclusão de entidades que possuem registros relacionados, conforme as regras implementadas nas rotas.
 - Tratamento de conflitos de integridade no banco de dados.
 
-O banco SQLite é criado automaticamente pela aplicação quando necessário.
-
-A localização padrão do banco é:
-
-`sistema_academico.db`
+As tabelas são criadas automaticamente pela aplicação quando necessário.
 
 ## 8. Tratamento de erros
 
@@ -278,33 +284,63 @@ A aplicação está organizada em módulos com responsabilidades separadas:
 
 Também foram realizadas melhorias de validação, tratamento de erros, controle de permissões e organização das responsabilidades.
 
-## 11. Evidências para apresentação
+## 11. Implantação em produção
+
+O projeto está publicado na internet utilizando:
+
+- **GitHub:** hospedagem do código-fonte e controle de versões.
+- **Render:** hospedagem da API FastAPI.
+- **Neon:** banco de dados PostgreSQL em produção.
+
+### Endereços públicos
+
+- API: https://sistema-academico-smwn.onrender.com
+- Swagger: https://sistema-academico-smwn.onrender.com/docs
+
+### Configurações de produção
+
+As variáveis de ambiente são configuradas diretamente no Render:
+
+- `DATABASE_URL`: endereço de conexão com o PostgreSQL do Neon.
+- `JWT_SECRET_KEY`: chave secreta utilizada na autenticação JWT.
+
+As informações sensíveis não são armazenadas diretamente no código-fonte.
+
+A comunicação com a API publicada utiliza HTTPS.
+
+## 12. Evidências para apresentação
 
 Durante a demonstração, apresentar:
 
-1. Documentação Swagger em `/docs`.
-2. Cadastro de usuário.
+1. Documentação Swagger pública em `/docs`.
+2. Cadastro de usuário em produção.
 3. Login e geração do token JWT.
 4. Autorização pelo botão Authorize.
 5. Consulta do perfil autenticado.
-6. Tentativa de acesso sem token.
-7. Operações de gerenciamento das entidades.
-8. Persistência dos registros no SQLite.
+6. Consulta de disciplinas com perfil de aluno.
+7. Tentativa de acesso à consulta de alunos com perfil de aluno, demonstrando o bloqueio de permissão.
+8. Persistência dos dados no PostgreSQL do Neon.
 9. Execução dos 22 testes automatizados.
 10. Testes das regras de relacionamento e exclusão.
 11. Testes de permissões dos perfis.
 12. Organização dos arquivos e configurações do projeto.
 
-## 12. Observações sobre implantação
+### Resultados já verificados em produção
 
-O projeto utiliza SQLite como estratégia padrão de persistência local.
+| Teste | Resultado |
+|---|---|
+| Cadastro de usuário | 201 Created |
+| Login e geração de JWT | 200 OK |
+| Consulta de disciplinas como aluno | 200 OK |
+| Consulta de alunos como aluno | 403 Forbidden |
+| Novo login após o cadastro | 200 OK |
 
-Para ambientes de produção, é necessário avaliar uma solução de banco de dados adequada ao ambiente de implantação. Ambientes de hospedagem com armazenamento temporário podem não preservar os arquivos SQLite entre implantações ou reinicializações.
-
-Também é necessário configurar corretamente as variáveis de ambiente, proteger a chave JWT e utilizar HTTPS.
+Esses resultados demonstram o funcionamento da autenticação, da autorização por perfil e da persistência dos dados no ambiente publicado.
 
 ## 13. Considerações finais
 
 O Sistema Acadêmico foi desenvolvido com separação de responsabilidades, persistência de dados, autenticação JWT, hash de senhas, controle de acesso por perfil, validações de relacionamentos e testes automatizados.
+
+O projeto também conta com implantação em produção, utilizando Render para hospedagem da API e Neon para gerenciamento do banco PostgreSQL.
 
 A documentação interativa disponibilizada pelo FastAPI facilita a utilização e a demonstração dos endpoints da aplicação.

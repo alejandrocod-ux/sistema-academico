@@ -34,7 +34,8 @@ app = FastAPI(
     description="""
 # Sistema de Gerenciamento Acadêmico
 
-API desenvolvida com **FastAPI**, **SQLAlchemy** e **SQLite**.
+API desenvolvida com **FastAPI**, **SQLAlchemy** e **Pydantic**,
+utilizando **SQLite** no ambiente local e **PostgreSQL** em produção.
 
 ## Funcionalidades
 
