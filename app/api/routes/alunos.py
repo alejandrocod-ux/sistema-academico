@@ -1,11 +1,15 @@
+
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
-from app.api.routes.auth import obter_usuario_atual
-from app.models.usuario import Usuario
+from sqlalchemy.exc import IntegrityError
 
+from app.api.routes.auth import exigir_perfis
+from app.models.usuario import Usuario
 from app.schemas.aluno import AlunoCreate
 from app.database.connection import get_db
 from app.models.aluno import Aluno
+from app.models.matricula import Matricula
+
 
 router = APIRouter(
     prefix="/alunos",
@@ -13,10 +17,23 @@ router = APIRouter(
 )
 
 
+def converter_aluno(aluno):
+    return {
+        "id": aluno.id,
+        "nome": aluno.nome,
+        "cpf": aluno.cpf,
+        "email": aluno.email,
+        "matricula": aluno.matricula,
+        "data_nascimento": aluno.data_nascimento,
+        "status": aluno.status
+    }
+
+
 @router.post("/", status_code=201)
 def cadastrar_aluno(
     aluno: AlunoCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(exigir_perfis("administrador"))
 ):
     novo_aluno = Aluno(
         nome=aluno.nome,
@@ -27,53 +44,46 @@ def cadastrar_aluno(
         status=aluno.status
     )
 
-    db.add(novo_aluno)
-    db.commit()
-    db.refresh(novo_aluno)
+    try:
+        db.add(novo_aluno)
+        db.commit()
+        db.refresh(novo_aluno)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Não foi possível cadastrar o aluno. Verifique se CPF, e-mail ou matrícula já estão cadastrados."
+        )
 
     return {
         "success": True,
         "message": "Aluno cadastrado com sucesso.",
-        "data": {
-            "id": novo_aluno.id,
-            "nome": novo_aluno.nome,
-            "cpf": novo_aluno.cpf,
-            "email": novo_aluno.email,
-            "matricula": novo_aluno.matricula,
-            "data_nascimento": novo_aluno.data_nascimento,
-            "status": novo_aluno.status
-        }
+        "data": converter_aluno(novo_aluno)
     }
 
 
 @router.get("/")
 def listar_alunos(
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(obter_usuario_atual)
+    usuario: Usuario = Depends(
+        exigir_perfis("administrador", "professor")
+    )
 ):
     alunos = db.query(Aluno).all()
 
     return {
         "success": True,
-        "data": [
-            {
-                "id": aluno.id,
-                "nome": aluno.nome,
-                "cpf": aluno.cpf,
-                "email": aluno.email,
-                "matricula": aluno.matricula,
-                "data_nascimento": aluno.data_nascimento,
-                "status": aluno.status
-            }
-            for aluno in alunos
-        ]
+        "data": [converter_aluno(aluno) for aluno in alunos]
     }
 
 
 @router.get("/{id}")
 def buscar_aluno(
     id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(
+        exigir_perfis("administrador", "professor")
+    )
 ):
     aluno = db.query(Aluno).filter(Aluno.id == id).first()
 
@@ -85,15 +95,7 @@ def buscar_aluno(
 
     return {
         "success": True,
-        "data": {
-            "id": aluno.id,
-            "nome": aluno.nome,
-            "cpf": aluno.cpf,
-            "email": aluno.email,
-            "matricula": aluno.matricula,
-            "data_nascimento": aluno.data_nascimento,
-            "status": aluno.status
-        }
+        "data": converter_aluno(aluno)
     }
 
 
@@ -101,9 +103,12 @@ def buscar_aluno(
 def atualizar_aluno(
     id: int,
     aluno: AlunoCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(exigir_perfis("administrador"))
 ):
-    aluno_existente = db.query(Aluno).filter(Aluno.id == id).first()
+    aluno_existente = db.query(Aluno).filter(
+        Aluno.id == id
+    ).first()
 
     if not aluno_existente:
         raise HTTPException(
@@ -118,28 +123,28 @@ def atualizar_aluno(
     aluno_existente.data_nascimento = aluno.data_nascimento
     aluno_existente.status = aluno.status
 
-    db.commit()
-    db.refresh(aluno_existente)
+    try:
+        db.commit()
+        db.refresh(aluno_existente)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Não foi possível atualizar o aluno. Verifique se CPF, e-mail ou matrícula já estão cadastrados."
+        )
 
     return {
         "success": True,
         "message": "Aluno atualizado com sucesso.",
-        "data": {
-            "id": aluno_existente.id,
-            "nome": aluno_existente.nome,
-            "cpf": aluno_existente.cpf,
-            "email": aluno_existente.email,
-            "matricula": aluno_existente.matricula,
-            "data_nascimento": aluno_existente.data_nascimento,
-            "status": aluno_existente.status
-        }
+        "data": converter_aluno(aluno_existente)
     }
 
 
 @router.delete("/{id}", status_code=204)
 def excluir_aluno(
     id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    usuario: Usuario = Depends(exigir_perfis("administrador"))
 ):
     aluno = db.query(Aluno).filter(Aluno.id == id).first()
 
@@ -149,7 +154,25 @@ def excluir_aluno(
             detail="Aluno não encontrado."
         )
 
+    matricula_existente = db.query(Matricula).filter(
+        Matricula.id_aluno == id
+    ).first()
+
+    if matricula_existente:
+        raise HTTPException(
+            status_code=409,
+            detail="Não é possível excluir um aluno que possui matrículas vinculadas."
+        )
+
     db.delete(aluno)
-    db.commit()
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Não foi possível excluir o aluno devido a registros vinculados."
+        )
 
     return

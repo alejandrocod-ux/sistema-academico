@@ -1,3 +1,4 @@
+
 from sqlalchemy import String, Boolean
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -12,3 +13,4 @@ class Usuario(Base):
     email: Mapped[str] = mapped_column(String(150), unique=True, index=True)
     senha_hash: Mapped[str] = mapped_column(String(255))
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    perfil: Mapped[str] = mapped_column(String(20), default="aluno")

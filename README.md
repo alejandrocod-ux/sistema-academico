@@ -1,47 +1,310 @@
-# Sistema Acadêmico — Trabalho Victor
 
-API desenvolvida com FastAPI, SQLAlchemy e SQLite.
+# Sistema Acadêmico
 
-## Executar localmente
+API de gerenciamento acadêmico desenvolvida como parte do trabalho do professor Victor Henrique, utilizando Python, FastAPI, SQLAlchemy e SQLite.
 
-1. Crie e ative um ambiente virtual:
-   ```bash
-   python -m venv venv
-   # Windows:
-   venv\\Scripts\\activate
-   ```
-2. Instale as dependências:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Copie `.env.example` para `.env` e defina `JWT_SECRET_KEY` com uma chave aleatória forte.
-   O ZIP de trabalho também inclui um `.env` local para facilitar o primeiro teste; **não publique esse arquivo no GitHub**.
-4. Inicie a API na pasta do projeto:
-   ```bash
-   uvicorn app.main:app --reload
-   ```
-5. Abra `http://127.0.0.1:8000/docs`.
+## 1. Tecnologias utilizadas
 
-## Autenticação
+- Python 3.13
+- FastAPI
+- SQLAlchemy
+- SQLite
+- Pydantic
+- PyJWT (autenticação JWT)
+- Argon2 (hash de senhas)
+- python-dotenv (variáveis de ambiente)
+- Pytest (testes automatizados)
 
-- `POST /auth/register`: cadastra usuário. A senha é armazenada com hash Argon2.
-- `POST /auth/login`: recebe `email` e `senha`, retorna JWT com expiração.
-- `GET /auth/me`: retorna os dados do usuário autenticado.
-- `GET /alunos/` e `GET /professores/`: exigem `Authorization: Bearer <token>`.
+## 2. Estrutura do projeto
 
-No Swagger, faça o cadastro, copie o `access_token` retornado pelo login, clique em **Authorize**, cole somente o valor de `access_token` no campo **HTTPBearer** (o Swagger adiciona o prefixo `Bearer`) e teste as rotas protegidas.
+```text
+sistema_academico-victor-atualizado/
+├── app/
+│   ├── api/
+│   │   └── routes/
+│   │       ├── alunos.py
+│   │       ├── professores.py
+│   │       ├── disciplinas.py
+│   │       ├── turmas.py
+│   │       ├── matriculas.py
+│   │       ├── auth.py
+│   │       └── tests/
+│   ├── core/
+│   │   └── security.py
+│   ├── database/
+│   │   ├── base.py
+│   │   └── connection.py
+│   ├── models/
+│   ├── schemas/
+│   └── main.py
+├── .env.example
+├── .gitignore
+├── requirements.txt
+└── README.md
+```
 
-## Observação sobre a Primeira Unidade
+## 3. Instalação e execução
 
-Os endpoints e arquivos dos CRUDs foram preservados. Nesta versão, as listagens de alunos e professores passaram a exigir autenticação; os demais endpoints CRUD continuam como estavam.
+### Pré-requisitos
 
-## Checklist de evidências para a entrega
+- Python 3.13 ou compatível.
+- pip instalado.
 
-1. Abra `/docs` e mostre os três endpoints da tag **Autenticação**.
-2. Faça `POST /auth/register` com nome, e-mail e senha de pelo menos 8 caracteres.
-3. Faça `POST /auth/login` com o mesmo e-mail e senha; copie `access_token`.
-4. Use **Authorize** no Swagger e informe `Bearer <access_token>`.
-5. Execute `GET /auth/me`, `GET /alunos/` e `GET /professores/`: devem responder 200.
-6. Remova a autorização ou use um token inválido: as duas listagens protegidas devem responder 401.
+### Criar ambiente virtual
 
-**Segurança:** nunca envie o `.env` ao GitHub. O `.env.example` é o modelo seguro para compartilhar.
+```powershell
+python -m venv .venv
+```
+
+### Ativar ambiente virtual
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+### Instalar dependências
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+### Configurar variáveis de ambiente
+
+Copie o arquivo `.env.example` para `.env`.
+
+No Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Gere uma chave secreta forte:
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+Copie o resultado para o campo `JWT_SECRET_KEY` do arquivo `.env`.
+
+Exemplo:
+
+```env
+DATABASE_URL=sqlite:///./sistema_academico.db
+JWT_SECRET_KEY=sua_chave_secreta_gerada
+JWT_ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+```
+
+**Importante:** nunca publique o arquivo `.env` no GitHub, pois ele contém informações sensíveis.
+
+### Iniciar a aplicação
+
+Na pasta principal do projeto, execute:
+
+```powershell
+python -m uvicorn app.main:app --reload
+```
+
+A API estará disponível em:
+
+http://127.0.0.1:8000
+
+Documentação interativa:
+
+http://127.0.0.1:8000/docs
+
+Documentação OpenAPI:
+
+http://127.0.0.1:8000/openapi.json
+
+## 4. Funcionalidades
+
+O sistema disponibiliza operações de gerenciamento para:
+
+- Alunos.
+- Professores.
+- Disciplinas.
+- Turmas.
+- Matrículas.
+- Usuários e autenticação.
+
+As operações incluem cadastro, consulta, atualização e exclusão de registros, conforme as permissões de cada perfil.
+
+## 5. Autenticação e segurança
+
+A aplicação utiliza autenticação baseada em JWT (JSON Web Token).
+
+Principais endpoints:
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| POST | `/auth/register` | Cadastro público de usuário |
+| POST | `/auth/login` | Autenticação e geração de token |
+| GET | `/auth/me` | Consulta do usuário autenticado |
+
+### Como autenticar pelo Swagger
+
+1. Acesse `http://127.0.0.1:8000/docs`.
+2. Cadastre um usuário em `/auth/register`.
+3. Faça login em `/auth/login`.
+4. Copie o `access_token` retornado.
+5. Clique em **Authorize**.
+6. Informe o token conforme solicitado.
+7. Execute as operações protegidas.
+
+O token possui validade configurada de 30 minutos por padrão.
+
+### Recursos de segurança
+
+- Senhas armazenadas com hash Argon2.
+- Autenticação JWT.
+- Proteção das rotas contra acesso não autenticado.
+- Controle de acesso baseado em perfis (RBAC).
+- Configurações sensíveis armazenadas em variáveis de ambiente.
+- Validação dos dados recebidos pela API.
+
+## 6. Controle de acesso por perfil
+
+O sistema possui três perfis de usuário:
+
+- **Administrador:** possui acesso completo às operações de gerenciamento.
+- **Professor:** possui acesso às consultas acadêmicas permitidas.
+- **Aluno:** possui acesso às consultas de professores, disciplinas e turmas.
+
+### Matriz de permissões
+
+| Operação | Administrador | Professor | Aluno |
+|---|---|---|---|
+| Consultar alunos | Sim | Sim | Não |
+| Gerenciar alunos | Sim | Não | Não |
+| Consultar professores | Sim | Sim | Sim |
+| Gerenciar professores | Sim | Não | Não |
+| Consultar disciplinas | Sim | Sim | Sim |
+| Gerenciar disciplinas | Sim | Não | Não |
+| Consultar turmas | Sim | Sim | Sim |
+| Gerenciar turmas | Sim | Não | Não |
+| Consultar matrículas | Sim | Sim | Não |
+| Gerenciar matrículas | Sim | Não | Não |
+
+O cadastro público cria usuários com perfil de aluno. A definição de perfis privilegiados não é disponibilizada no formulário de cadastro público.
+
+As permissões são verificadas nas rotas protegidas por meio do usuário autenticado e de seu perfil.
+
+**Observação:** o projeto ainda não possui associação direta entre a tabela de usuários e os registros de alunos ou professores. Por isso, o controle de acesso é realizado pelo perfil, sem identificação individual de quais matrículas ou turmas pertencem a cada usuário.
+
+## 7. Banco de dados e persistência
+
+O projeto utiliza SQLite integrado ao SQLAlchemy.
+
+A conexão e o gerenciamento das sessões são centralizados em:
+
+`app/database/connection.py`
+
+Os modelos representam as entidades do sistema e permitem persistir os dados no banco de dados.
+
+O sistema realiza validações de relacionamentos, incluindo:
+
+- Verificação da existência de aluno e turma antes de cadastrar uma matrícula.
+- Verificação da existência de professor e disciplina antes de cadastrar uma turma.
+- Impedimento de exclusão de entidades que possuem registros relacionados, conforme as regras implementadas nas rotas.
+- Tratamento de conflitos de integridade no banco de dados.
+
+O banco SQLite é criado automaticamente pela aplicação quando necessário.
+
+A localização padrão do banco é:
+
+`sistema_academico.db`
+
+## 8. Tratamento de erros
+
+A API utiliza códigos HTTP para indicar os resultados das operações.
+
+Entre os principais códigos utilizados:
+
+| Código | Significado |
+|---|---|
+| 200 | Operação realizada com sucesso |
+| 201 | Registro criado |
+| 204 | Registro excluído |
+| 401 | Falha de autenticação |
+| 403 | Acesso não autorizado para o perfil |
+| 404 | Registro não encontrado |
+| 409 | Conflito ou violação de integridade |
+| 422 | Dados enviados inválidos |
+
+As operações de banco de dados que podem gerar conflitos utilizam tratamento de exceções e rollback quando necessário.
+
+## 9. Testes automatizados
+
+O projeto utiliza Pytest e FastAPI TestClient.
+
+Para executar os testes:
+
+```powershell
+python -m pytest -v
+```
+
+A suíte atual possui **22 testes automatizados**, contemplando:
+
+- Funcionamento da API.
+- Disponibilidade da documentação Swagger.
+- Proteção de endpoints sem autenticação.
+- Validação de login e cadastro.
+- Cadastro e autenticação de usuários.
+- Tratamento de e-mail duplicado.
+- Consulta do perfil autenticado.
+- Verificação da documentação OpenAPI.
+- Impedimento de exclusão de registros com vínculos.
+- Rejeição de matrículas com aluno ou turma inexistente.
+- Consulta de recursos conforme o perfil do usuário.
+- Bloqueio de operações administrativas para alunos e professores.
+- Rejeição de tokens inválidos.
+
+**Última execução registrada:**
+
+22 testes aprovados, sem falhas.
+
+Foi identificado um aviso de depreciação relacionado à integração entre Starlette e httpx, sem impacto na aprovação dos testes.
+
+## 10. Organização e qualidade do código
+
+A aplicação está organizada em módulos com responsabilidades separadas:
+
+- `api/routes`: endpoints, regras de negócio e controle de acesso.
+- `core`: segurança e autenticação.
+- `database`: conexão e gerenciamento do banco.
+- `models`: representação das entidades.
+- `schemas`: validação e estrutura dos dados recebidos e retornados.
+
+Também foram realizadas melhorias de validação, tratamento de erros, controle de permissões e organização das responsabilidades.
+
+## 11. Evidências para apresentação
+
+Durante a demonstração, apresentar:
+
+1. Documentação Swagger em `/docs`.
+2. Cadastro de usuário.
+3. Login e geração do token JWT.
+4. Autorização pelo botão Authorize.
+5. Consulta do perfil autenticado.
+6. Tentativa de acesso sem token.
+7. Operações de gerenciamento das entidades.
+8. Persistência dos registros no SQLite.
+9. Execução dos 22 testes automatizados.
+10. Testes das regras de relacionamento e exclusão.
+11. Testes de permissões dos perfis.
+12. Organização dos arquivos e configurações do projeto.
+
+## 12. Observações sobre implantação
+
+O projeto utiliza SQLite como estratégia padrão de persistência local.
+
+Para ambientes de produção, é necessário avaliar uma solução de banco de dados adequada ao ambiente de implantação. Ambientes de hospedagem com armazenamento temporário podem não preservar os arquivos SQLite entre implantações ou reinicializações.
+
+Também é necessário configurar corretamente as variáveis de ambiente, proteger a chave JWT e utilizar HTTPS.
+
+## 13. Considerações finais
+
+O Sistema Acadêmico foi desenvolvido com separação de responsabilidades, persistência de dados, autenticação JWT, hash de senhas, controle de acesso por perfil, validações de relacionamentos e testes automatizados.
+
+A documentação interativa disponibilizada pelo FastAPI facilita a utilização e a demonstração dos endpoints da aplicação.

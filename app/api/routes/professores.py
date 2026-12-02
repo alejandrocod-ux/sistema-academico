@@ -8,7 +8,7 @@ from app.models.professor import Professor
 from app.models.turma import Turma
 from app.models.usuario import Usuario
 from app.schemas.professor import ProfessorCreate
-from app.api.routes.auth import obter_usuario_atual
+from app.api.routes.auth import exigir_perfis
 
 
 router = APIRouter(
@@ -17,11 +17,22 @@ router = APIRouter(
 )
 
 
+def converter_professor(professor):
+    return {
+        "id": professor.id,
+        "nome": professor.nome,
+        "cpf": professor.cpf,
+        "email": professor.email,
+        "area_atuacao": professor.area_atuacao,
+        "status": professor.status
+    }
+
+
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def cadastrar_professor(
     professor: ProfessorCreate,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(obter_usuario_atual)
+    usuario: Usuario = Depends(exigir_perfis("administrador"))
 ):
     existente = db.query(Professor).filter(
         (Professor.cpf == professor.cpf) |
@@ -30,7 +41,7 @@ def cadastrar_professor(
 
     if existente:
         raise HTTPException(
-            status_code=409,
+            status_code=status.HTTP_409_CONFLICT,
             detail="CPF ou e-mail já cadastrado."
         )
 
@@ -49,42 +60,30 @@ def cadastrar_professor(
     except IntegrityError:
         db.rollback()
         raise HTTPException(
-            status_code=409,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Não foi possível cadastrar. CPF ou e-mail já existente."
         )
 
     return {
         "success": True,
         "message": "Professor cadastrado com sucesso.",
-        "data": {
-            "id": novo_professor.id,
-            "nome": novo_professor.nome,
-            "cpf": novo_professor.cpf,
-            "email": novo_professor.email,
-            "area_atuacao": novo_professor.area_atuacao,
-            "status": novo_professor.status
-        }
+        "data": converter_professor(novo_professor)
     }
 
 
 @router.get("/")
 def listar_professores(
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(obter_usuario_atual)
+    usuario: Usuario = Depends(
+        exigir_perfis("administrador", "professor", "aluno")
+    )
 ):
     professores = db.query(Professor).all()
 
     return {
         "success": True,
         "data": [
-            {
-                "id": professor.id,
-                "nome": professor.nome,
-                "cpf": professor.cpf,
-                "email": professor.email,
-                "area_atuacao": professor.area_atuacao,
-                "status": professor.status
-            }
+            converter_professor(professor)
             for professor in professores
         ]
     }
@@ -94,7 +93,9 @@ def listar_professores(
 def buscar_professor(
     id: int,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(obter_usuario_atual)
+    usuario: Usuario = Depends(
+        exigir_perfis("administrador", "professor", "aluno")
+    )
 ):
     professor = db.query(Professor).filter(
         Professor.id == id
@@ -102,20 +103,13 @@ def buscar_professor(
 
     if not professor:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Professor não encontrado."
         )
 
     return {
         "success": True,
-        "data": {
-            "id": professor.id,
-            "nome": professor.nome,
-            "cpf": professor.cpf,
-            "email": professor.email,
-            "area_atuacao": professor.area_atuacao,
-            "status": professor.status
-        }
+        "data": converter_professor(professor)
     }
 
 
@@ -124,7 +118,7 @@ def atualizar_professor(
     id: int,
     professor: ProfessorCreate,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(obter_usuario_atual)
+    usuario: Usuario = Depends(exigir_perfis("administrador"))
 ):
     professor_existente = db.query(Professor).filter(
         Professor.id == id
@@ -132,7 +126,7 @@ def atualizar_professor(
 
     if not professor_existente:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Professor não encontrado."
         )
 
@@ -146,7 +140,7 @@ def atualizar_professor(
 
     if duplicado:
         raise HTTPException(
-            status_code=409,
+            status_code=status.HTTP_409_CONFLICT,
             detail="CPF ou e-mail já cadastrado para outro professor."
         )
 
@@ -162,29 +156,25 @@ def atualizar_professor(
     except IntegrityError:
         db.rollback()
         raise HTTPException(
-            status_code=409,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Não foi possível atualizar. CPF ou e-mail já existente."
         )
 
     return {
         "success": True,
         "message": "Professor atualizado com sucesso.",
-        "data": {
-            "id": professor_existente.id,
-            "nome": professor_existente.nome,
-            "cpf": professor_existente.cpf,
-            "email": professor_existente.email,
-            "area_atuacao": professor_existente.area_atuacao,
-            "status": professor_existente.status
-        }
+        "data": converter_professor(professor_existente)
     }
 
 
-@router.delete("/{id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{id}",
+    status_code=status.HTTP_204_NO_CONTENT
+)
 def excluir_professor(
     id: int,
     db: Session = Depends(get_db),
-    usuario: Usuario = Depends(obter_usuario_atual)
+    usuario: Usuario = Depends(exigir_perfis("administrador"))
 ):
     professor = db.query(Professor).filter(
         Professor.id == id
@@ -192,7 +182,7 @@ def excluir_professor(
 
     if not professor:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Professor não encontrado."
         )
 
@@ -202,11 +192,18 @@ def excluir_professor(
 
     if turma_associada:
         raise HTTPException(
-            status_code=409,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Não é possível excluir: existem turmas vinculadas a este professor."
         )
 
-    db.delete(professor)
-    db.commit()
+    try:
+        db.delete(professor)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Não foi possível excluir o professor devido a registros vinculados."
+        )
 
     return
